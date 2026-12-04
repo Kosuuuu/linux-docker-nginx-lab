@@ -1,8 +1,7 @@
 # Linux, Docker Compose i Nginx na Debianie
 
-Wersja v5 aplikacji z mojego labu wdrożeniowego na Debianie. FastAPI działa
-za Nginxem, a Docker Compose definiuje sieć, port proxy, politykę restartu
-i ograniczenia zasobów.
+Lab wdrożeniowy na Debianie. FastAPI działa za Nginxem, a Docker Compose
+uruchamia obie usługi we wspólnej sieci.
 
 ## Uruchomienie
 
@@ -38,7 +37,7 @@ jest dostępny w sieci Compose, a port `8500` hosta prowadzi do proxy.
 
 - **Dockerfile** — Python 3.13, użytkownik `appuser` z UID `10001`
   i healthcheck wykonujący żądanie do `/health`.
-- **Compose** — `APP_ENV` i `APP_VERSION` zasilają `/info`. Kontener
+- **Compose** — `/info` zwraca wartości `APP_ENV` i `APP_VERSION`. Kontener
   aplikacji ma limit 0,5 CPU i 128 MB pamięci. `shared-data/` jest
   montowany pod `/data` tylko do odczytu. Obie usługi mają restart
   `unless-stopped`.
@@ -51,15 +50,15 @@ Na Debianie sprawdziłem odpowiedzi `/health` i `/info` przez Nginx.
 Po wymuszonym zakończeniu głównego procesu zmienił się PID na hoście,
 a `RestartCount` wzrósł do `1`.
 
-### Odpowiedzi przez Nginx na Debianie
-
-Terminal pokazuje oba kontenery, mapowanie `127.0.0.1:8500 → 80` oraz odpowiedzi `/health` i `/info` dla wersji 5.0.0 w środowisku `production`.
+Na zrzucie widać oba kontenery, mapowanie `127.0.0.1:8500 → 80` i odpowiedzi
+`/health` oraz `/info` z wersji 5.0.0 uruchomionej w trybie `production`.
 
 [![Docker Compose na Debianie i odpowiedzi aplikacji v5 przez Nginx](docs/images/debian-compose.png)](docs/images/debian-compose.png)
 
-GitHub Actions buduje kontenery, wykonuje
-[`scripts/smoke-test.sh`](scripts/smoke-test.sh), sprawdza UID procesu
-w kontenerze oraz powrót API po zakończeniu procesu.
+W CI GitHub Actions buduje kontenery i przez
+[`scripts/smoke-test.sh`](scripts/smoke-test.sh) sprawdza oba endpointy przez Nginx.
+Osobny krok sprawdza UID aplikacji, a test restartu potwierdza, że API odpowiada
+ponownie po zakończeniu procesu.
 
 ## Diagnostyka
 
