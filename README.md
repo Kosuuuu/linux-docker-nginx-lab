@@ -51,6 +51,12 @@ Na Debianie sprawdziłem odpowiedzi `/health` i `/info` przez Nginx.
 Po wymuszonym zakończeniu głównego procesu zmienił się PID na hoście,
 a `RestartCount` wzrósł do `1`.
 
+### Odpowiedzi przez Nginx na Debianie
+
+Terminal pokazuje oba kontenery, mapowanie `127.0.0.1:8500 → 80` oraz odpowiedzi `/health` i `/info` dla wersji 5.0.0 w środowisku `production`.
+
+[![Docker Compose na Debianie i odpowiedzi aplikacji v5 przez Nginx](docs/images/debian-compose.png)](docs/images/debian-compose.png)
+
 GitHub Actions buduje kontenery, wykonuje
 [`scripts/smoke-test.sh`](scripts/smoke-test.sh), sprawdza UID procesu
 w kontenerze oraz powrót API po zakończeniu procesu.
