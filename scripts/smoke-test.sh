@@ -10,13 +10,13 @@ base_url = sys.argv[1].rstrip("/")
 opener = build_opener(ProxyHandler({}))
 
 with opener.open(f"{base_url}/health", timeout=5) as response:
-    if response.status != 200 or json.load(response) != {"status": "ok"}:
+    if response.status != 200 or json.load(response) != {"status": "healthy"}:
         raise SystemExit("Unexpected /health response")
 
 with opener.open(f"{base_url}/info", timeout=5) as response:
     info = json.load(response)
-    if response.status != 200 or info != {"service": "linux-docker-nginx-lab", "uid": 10001}:
+    if response.status != 200 or info != {"version": "5.0.0", "environment": "production"}:
         raise SystemExit(f"Unexpected /info response: {info}")
 
-print("OK: /health and /info are reachable through Nginx. The API runs with UID 10001.")
+print("OK: /health and /info match the v5 configuration through Nginx.")
 PY

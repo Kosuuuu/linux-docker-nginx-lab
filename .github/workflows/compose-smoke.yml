@@ -21,8 +21,10 @@ jobs:
           docker compose config --quiet
           docker compose up -d --build --wait --wait-timeout 60
 
-      - name: Verify the API through Nginx
-        run: bash scripts/smoke-test.sh
+      - name: Verify the API through Nginx and the application user
+        run: |
+          bash scripts/smoke-test.sh
+          test "$(docker compose exec -T app id -u)" = "10001"
 
       - name: Verify restart after the application process exits
         run: |
