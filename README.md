@@ -1,48 +1,59 @@
 # Linux, Docker Compose i Nginx na Debianie
 
-Laboratorium wdrożeniowe na maszynie wirtualnej Debian. FastAPI uruchomiłem
-w kontenerze za Nginxem. Sprawdziłem dostępność API przez proxy i odtworzenie
-procesu po awarii.
+Laboratorium wdrożeniowe na Debianie. Uruchomiłem FastAPI w kontenerze za
+Nginxem i sprawdziłem dostępność API oraz restart po awarii procesu.
+Repozytorium zawiera wersję demonstracyjną tego układu z własnym małym API.
+
+## Uruchomienie
+
+W głównym katalogu projektu, przy uruchomionym Dockerze:
+
+```powershell
+docker compose up -d --build --wait
+docker compose ps
+curl.exe -fsS http://localhost:8500/health
+curl.exe -fsS http://localhost:8500/info
+```
+
+Na Linuksie użyj `curl` zamiast `curl.exe`. Swagger UI otwiera się pod
+[localhost:8500/docs](http://localhost:8500/docs).
+
+- `/health` zwraca `{"status":"ok"}`.
+- `/info` zwraca nazwę usługi i identyfikator użytkownika procesu `10001`.
 
 ## Przepływ żądania
 
 | Etap | Adres | Rola |
 | --- | --- | --- |
-| Host Debian | `127.0.0.1:8500` | Port opublikowany przez Docker |
-| Kontener proxy | `proxy:80` | Nginx przyjmuje żądanie i przekazuje ścieżkę do API |
+| Host | `127.0.0.1:8500` | Port opublikowany przez Docker |
+| Kontener proxy | `proxy:80` | Nginx przyjmuje żądanie i przekazuje je do API |
 | Kontener aplikacji | `app:8000` | Uvicorn obsługuje żądanie FastAPI |
 
-Nginx odwołuje się do nazwy usługi `app` przez DNS sieci Compose. Port
-backendu jest dostępny wewnątrz tej sieci.
+Compose tworzy wspólną sieć usług. Nginx używa w `proxy_pass` nazwy
+`app`, którą rozwiązuje DNS Dockera. Na hoście publikowany jest port proxy.
+Backend ma healthcheck, politykę restartu `unless-stopped` oraz limity
+CPU i pamięci. Dockerfile uruchamia aplikację z UID `10001`.
 
-## Weryfikacja na Debianie
+## Co sprawdziłem na Debianie
 
 | Sprawdzenie | Wynik |
 | --- | --- |
-| `curl -fsS http://127.0.0.1:8500/health` | API zwróciło poprawną odpowiedź JSON przez Nginx |
-| `curl -fsS http://127.0.0.1:8500/info` | API zwróciło informacje o uruchomionej usłudze |
+| `curl -fsS http://127.0.0.1:8500/health` i `/info` | Oba endpointy odpowiedziały przez proxy |
 | `docker compose ps` | Usługi proxy i aplikacji działały |
-| Test restartu po zakończeniu głównego procesu | Zmienił się PID, a `RestartCount` wzrósł do `1` |
+| Test restartu po zakończeniu głównego procesu | Zmienił się PID na hoście, a `RestartCount` wzrósł do `1` |
 
-W laboratorium backend działał z UID `10001`, miał osobny healthcheck,
-politykę restartu `unless-stopped` oraz limity CPU i RAM. Stan procesu i
-zużycie zasobów sprawdzałem za pomocą `docker inspect`, `docker top` i
-`docker stats`.
+W wersji demonstracyjnej GitHub Actions buduje kontenery, wykonuje
+[`scripts/smoke-test.sh`](scripts/smoke-test.sh) i sprawdza powrót API po
+zakończeniu procesu. Skrypt można też uruchomić lokalnie pod Bashem z Pythonem 3,
+gdy oba kontenery działają.
 
-## Przykład konfiguracji
-
-[`compose.example.yaml`](compose.example.yaml) i
-[`nginx/default.conf`](nginx/default.conf) odtwarzają topologię labu.
-Aby uruchomić ten wariant, potrzebujesz lokalnego obrazu API
-`devops-app:v5` z aplikacją nasłuchującą na `0.0.0.0:8000` i endpointem
-`/health`. Wskaż nazwę własnego obrazu w polu `image`, jeśli ma inny tag.
+## Diagnostyka
 
 ```bash
-docker compose -f compose.example.yaml config
-docker compose -f compose.example.yaml up -d
-docker compose -f compose.example.yaml ps
-curl -fsS http://127.0.0.1:8500/health
+docker compose logs app proxy
+docker inspect --format '{{.State.Health.Status}} {{.RestartCount}}' "$(docker compose ps -q app)"
+docker compose top app
+docker stats --no-stream
 ```
 
-Przy problemach z odpowiedzią aplikacji sprawdź logi obu usług za pomocą
-`docker compose -f compose.example.yaml logs app proxy`.
+Aby zatrzymać lab, użyj `docker compose down`.

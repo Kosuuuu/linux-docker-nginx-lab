@@ -1,0 +1,55 @@
+name: Docker Compose smoke test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose and start services
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 60
+
+      - name: Verify the API through Nginx
+        run: bash scripts/smoke-test.sh
+
+      - name: Verify restart after the application process exits
+        run: |
+          container_id=$(docker compose ps -q app)
+          restart_count=$(docker inspect --format '{{.RestartCount}}' "$container_id")
+          sleep 10
+          docker compose exec -T app python -c 'import os, signal; os.kill(1, signal.SIGTERM)'
+
+          deadline=$((SECONDS + 45))
+          while (( SECONDS < deadline )); do
+            current_count=$(docker inspect --format '{{.RestartCount}}' "$container_id")
+            health=$(docker inspect --format '{{.State.Health.Status}}' "$container_id")
+            if (( current_count > restart_count )) && [[ "$health" == "healthy" ]]; then
+              echo "Restart count changed from $restart_count to $current_count"
+              bash scripts/smoke-test.sh
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo 'The application did not recover within 45 seconds.' >&2
+          exit 1
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop services
+        if: always()
+        run: docker compose down

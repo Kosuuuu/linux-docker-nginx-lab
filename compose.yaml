@@ -1,7 +1,6 @@
 services:
   app:
-    image: devops-app:v5
-    user: "10001:10001"
+    build: .
     restart: unless-stopped
     cpus: 0.5
     mem_limit: 128m
@@ -12,8 +11,9 @@ services:
         - python
         - -c
         - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"
-      interval: 10s
+      interval: 5s
       timeout: 3s
+      start_period: 5s
       retries: 3
 
   proxy:
@@ -21,6 +21,7 @@ services:
     depends_on:
       app:
         condition: service_healthy
+        restart: true
     ports:
       - "127.0.0.1:8500:80"
     volumes:
